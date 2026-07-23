@@ -33,7 +33,7 @@ async function callGemini(prompt: string, schema?: any): Promise<string | null> 
   if (!apiKey) return null;
 
   const ai = getGenAI();
-  const modelsToTry = ["gemini-3.6-flash", "gemini-2.5-flash", "gemini-1.5-flash"];
+  const modelsToTry = ["gemini-3.6-flash", "gemini-flash-latest"];
 
   for (const model of modelsToTry) {
     try {
@@ -50,36 +50,49 @@ async function callGemini(prompt: string, schema?: any): Promise<string | null> 
         return response.text;
       }
     } catch (err: any) {
-      console.warn(`Gemini call failed with model ${model}:`, err.message || err);
-      // Continue to try next model or fallback
+      const isQuotaError = err?.status === "RESOURCE_EXHAUSTED" || err?.code === 429 || (err?.message && err.message.includes("429"));
+      if (isQuotaError) {
+        console.log(`[Info] Gemini API model ${model} quota limit reached. Using smart fallback generator.`);
+      } else {
+        console.log(`[Info] Gemini API model ${model} unavailable (${err?.message || "Error"}), using fallback handling.`);
+      }
     }
   }
 
   return null;
 }
 
-// 1. Generate TP Endpoint
+// 1. Generate TP Endpoint (1 Full Academic Year: Semester 1 & Semester 2 grouped into BABs with >= 4 TPs per BAB)
 app.post("/api/generate-tp", async (req, res) => {
-  const { cpText, mapel, jenjang, fase, elemen } = req.body;
+  const { cpText, mapel, jenjang, fase, elemen, kelasTarget } = req.body;
 
   try {
     const prompt = `
-Anda adalah pakar Kurikulum Merdeka Indonesia dan pengembang modul Rencana Pembelajaran Mendalam (RPM).
-Tugas Anda adalah menganalisis Capaian Pembelajaran (CP) berikut dan menghasilkan minimal 4 Tujuan Pembelajaran (TP) per lingkup materi yang terstruktur, konkret, dan operasional.
+Anda adalah pakar Kurikulum Merdeka Indonesia dan pengembang Rencana Pembelajaran Mendalam (RPM).
+Tugas Anda adalah menganalisis Capaian Pembelajaran (CP) dan ELEMEN untuk mata pelajaran ${mapel || "Mata Pelajaran"} pada ${fase || "Fase B"} untuk **1 TAHUN PELAJARAN UTUH (SEMESTER 1 DAN SEMESTER 2)** di **${kelasTarget || "Kelas Target"}**.
+
+PETUNJUK UTAMA KELOMPOK BAB DAN TUJUAN PEMBELAJARAN (TP):
+1. Kelompokkan seluruh materi CP menjadi beberapa **BAB / MODUL PEMBELAJARAN** utama (misal: "BAB 1: Konsep & Bilangan", "BAB 2: Geometri & Pengukuran", "BAB 3: Aljabar & Data", dst).
+2. **SETIAP BAB HARUS MEMILIKI MINIMAL 4 TUJUAN PEMBELAJARAN (TP)** (4 hingga 6 TP per BAB) untuk menjamin kedalaman indikator pembelajaran bertahap (Pemahaman dasar, Analisis, Aplikasi/Praktik, hingga Solusi Masalah/Evaluasi).
+3. Bagikan BAB secara terstruktur untuk Semester 1 (Ganjil) dan Semester 2 (Genap). Hasilkan total 2 hingga 4 BAB (Total minimal 8-16 TP).
 
 Informasi Input:
-- Jenjang/Fase: ${jenjang || "SD"} / ${fase || "Fase A"}
+- Jenjang / Fase: ${jenjang || "SD"} / ${fase || "Fase B"}
+- Kelas Target yang Diminta: ${kelasTarget || "Semua Kelas"}
 - Mata Pelajaran: ${mapel || "Umum"}
-- Elemen: ${elemen || "Utama"}
-- Capaian Pembelajaran (CP): "${cpText}"
+- Elemen CP yang Diakumulasi: ${elemen || "Semua Elemen"}
+- Teks Capaian Pembelajaran (CP Lengkap): "${cpText}"
 
 Ketentuan Hasil Output:
-Setiap Tujuan Pembelajaran (TP) harus mencakup:
-1. 'kode': kode unik TP (contoh: TP.1, TP.2, dst.)
-2. 'lingkupMateri': lingkup materi/sub-materi
-3. 'tpText': kalimat Tujuan Pembelajaran yang jelas mengacu pada taksonomi Bloom (Memahami, Mengaplikasikan, Menganalisis, dll)
-4. 'dimensiProfil': array nama dimensi Profil Lulusan yang paling relevan dari 8 dimensi (Keimanan dan ketakwaan, Kewargaan, Penalaran kritis, Kreativitas, Kolaborasi, Kemandirian, Kesehatan, Komunikasi)
-5. 'alokasiWaktu': perkiraan alokasi jam pelajaran (JP), contoh: "4 JP"
+Setiap Tujuan Pembelajaran (TP) dalam array JSON harus mencakup:
+1. 'bab': Nama Bab Pembelajaran (contoh: "BAB 1: Bilangan Cacah & Operasi Hitung", "BAB 2: Pengukuran & Geometri", dst)
+2. 'kode': kode unik TP (contoh: "TP.1.1.1", "TP.1.1.2", "TP.1.1.3", "TP.1.1.4", "TP.2.1.1", dst. Di mana digit pertama menunjukkan Semester)
+3. 'semester': angka 1 atau 2 (1 untuk Semester 1, 2 untuk Semester 2)
+4. 'kelasTarget': nama kelas target (contoh: "${kelasTarget || "Kelas 3"}")
+5. 'lingkupMateri': sub-topik / materi spesifik dari TP
+6. 'tpText': kalimat Tujuan Pembelajaran yang jelas mengacu pada taksonomi Bloom
+7. 'dimensiProfil': array nama dimensi Profil Lulusan yang relevan dari 8 dimensi (Keimanan dan ketakwaan, Kewargaan, Penalaran kritis, Kreativitas, Kolaborasi, Kemandirian, Kesehatan, Komunikasi)
+8. 'alokasiWaktu': perkiraan alokasi jam pelajaran (JP), contoh: "4 JP", "6 JP"
 
 Hasilkan dalam format JSON array terstruktur.
 `;
@@ -89,7 +102,10 @@ Hasilkan dalam format JSON array terstruktur.
       items: {
         type: Type.OBJECT,
         properties: {
+          bab: { type: Type.STRING },
           kode: { type: Type.STRING },
+          semester: { type: Type.INTEGER, description: "1 untuk Semester 1, 2 untuk Semester 2" },
+          kelasTarget: { type: Type.STRING },
           lingkupMateri: { type: Type.STRING },
           tpText: { type: Type.STRING },
           dimensiProfil: {
@@ -98,7 +114,7 @@ Hasilkan dalam format JSON array terstruktur.
           },
           alokasiWaktu: { type: Type.STRING },
         },
-        required: ["kode", "lingkupMateri", "tpText", "dimensiProfil", "alokasiWaktu"],
+        required: ["bab", "kode", "semester", "lingkupMateri", "tpText", "dimensiProfil", "alokasiWaktu"],
       },
     };
 
@@ -111,36 +127,135 @@ Hasilkan dalam format JSON array terstruktur.
     console.warn("Gemini API error in generate-tp, using fallback generator:", err);
   }
 
-  // Smart Fallback Generator for TP
+  // Smart Fallback Generator for 1 Full Academic Year (Structured in BABs with >= 4 TPs per BAB)
   const defaultSubject = mapel || "Mata Pelajaran";
+  const targetK = kelasTarget || "Kelas Target";
   const cleanCp = (cpText || "").trim();
+
   const data = [
+    // --- SEMESTER 1 - BAB 1 (4 TPs) ---
     {
-      kode: "TP.1",
-      lingkupMateri: `Eksplorasi Konsep Dasar ${defaultSubject}`,
-      tpText: `Peserta didik mampu mengidentifikasi dan menjelaskan konsep dasar ${cleanCp ? cleanCp.slice(0, 80) + "..." : defaultSubject} melalui pengamatan kontekstual.`,
+      bab: `BAB 1: Pemahaman Konsep Dasar ${defaultSubject}`,
+      kode: "TP.1.1.1",
+      semester: 1,
+      kelasTarget: targetK,
+      lingkupMateri: `Identifikasi & Karakteristik ${defaultSubject}`,
+      tpText: `Peserta didik mampu mengidentifikasi dan mendeskripsikan elemen dasar ${defaultSubject} pada ${targetK} Semester 1 melalui pengamatan langsung.`,
       dimensiProfil: ["Penalaran kritis", "Kemandirian"],
       alokasiWaktu: "4 JP",
     },
     {
-      kode: "TP.2",
-      lingkupMateri: `Penerapan & Analisis ${defaultSubject}`,
-      tpText: `Peserta didik mampu menganalisis keterkaitan antar unsur dan menerapkan prinsip dasar ${defaultSubject} dalam menyelesaikan masalah sederhana.`,
+      bab: `BAB 1: Pemahaman Konsep Dasar ${defaultSubject}`,
+      kode: "TP.1.1.2",
+      semester: 1,
+      kelasTarget: targetK,
+      lingkupMateri: `Klasifikasi & Hubungan Antar Unsur`,
+      tpText: `Peserta didik mampu mengklasifikasikan dan mengelompokkan materi ${defaultSubject} berdasarkan ciri dan prinsip dasarnya.`,
       dimensiProfil: ["Penalaran kritis", "Kolaborasi"],
       alokasiWaktu: "4 JP",
     },
     {
-      kode: "TP.3",
-      lingkupMateri: `Praktik & Eksperimentasi ${defaultSubject}`,
-      tpText: `Peserta didik mampu mensimulasikan atau mempraktikkan langkah-langkah kerja ${defaultSubject} secara kolaboratif.`,
-      dimensiProfil: ["Kolaborasi", "Kreativitas", "Komunikasi"],
+      bab: `BAB 1: Pemahaman Konsep Dasar ${defaultSubject}`,
+      kode: "TP.1.1.3",
+      semester: 1,
+      kelasTarget: targetK,
+      lingkupMateri: `Simulasi & Analisis Pola Sederhana`,
+      tpText: `Peserta didik mampu memodelkan dan menganalisis pola atau hubungan antar komponen ${defaultSubject} secara runut.`,
+      dimensiProfil: ["Penalaran kritis", "Kreativitas"],
       alokasiWaktu: "4 JP",
     },
     {
-      kode: "TP.4",
-      lingkupMateri: `Evaluasi & Refleksi Solusi ${defaultSubject}`,
-      tpText: `Peserta didik mampu mengevaluasi hasil karya/solusi serta merefleksikan nilai-nilai keberlanjutan dan keimanan dalam kehidupan sehari-hari.`,
-      dimensiProfil: ["Keimanan dan ketakwaan", "Kreativitas"],
+      bab: `BAB 1: Pemahaman Konsep Dasar ${defaultSubject}`,
+      kode: "TP.1.1.4",
+      semester: 1,
+      kelasTarget: targetK,
+      lingkupMateri: `Aplikasi Harian & Penyelesaian Masalah BAB 1`,
+      tpText: `Peserta didik mampu menerapkan pemahaman konsep BAB 1 ${defaultSubject} untuk memecahkan soal cerita atau situasi nyata harian.`,
+      dimensiProfil: ["Kemandirian", "Komunikasi"],
+      alokasiWaktu: "4 JP",
+    },
+
+    // --- SEMESTER 1 - BAB 2 (4 TPs) ---
+    {
+      bab: `BAB 2: Penerapan & Eksperimentasi ${defaultSubject}`,
+      kode: "TP.1.2.1",
+      semester: 1,
+      kelasTarget: targetK,
+      lingkupMateri: `Eksplorasi Prosedur & Pengukuran ${defaultSubject}`,
+      tpText: `Peserta didik mampu menjelaskan langkah kerja dan prosedur sistematis dalam pembelajaran ${defaultSubject} di ${targetK}.`,
+      dimensiProfil: ["Kemandirian", "Penalaran kritis"],
+      alokasiWaktu: "4 JP",
+    },
+    {
+      bab: `BAB 2: Penerapan & Eksperimentasi ${defaultSubject}`,
+      kode: "TP.1.2.2",
+      semester: 1,
+      kelasTarget: targetK,
+      lingkupMateri: `Praktik Kelompok & Observasi Lapangan`,
+      tpText: `Peserta didik mampu melakukan percobaan atau observasi kelompok terkait materi BAB 2 ${defaultSubject} secara aktif.`,
+      dimensiProfil: ["Kolaborasi", "Komunikasi"],
+      alokasiWaktu: "4 JP",
+    },
+    {
+      bab: `BAB 2: Penerapan & Eksperimentasi ${defaultSubject}`,
+      kode: "TP.1.2.3",
+      semester: 1,
+      kelasTarget: targetK,
+      lingkupMateri: `Penyajian Data & Diskusi Hasil`,
+      tpText: `Peserta didik mampu menyajikan hasil data pengamatan BAB 2 dalam bentuk tabel, grafik, atau paparan lisan.`,
+      dimensiProfil: ["Komunikasi", "Kreativitas"],
+      alokasiWaktu: "4 JP",
+    },
+    {
+      bab: `BAB 2: Penerapan & Eksperimentasi ${defaultSubject}`,
+      kode: "TP.1.2.4",
+      semester: 1,
+      kelasTarget: targetK,
+      lingkupMateri: `Evaluasi & Refleksi Pertengahan Tahun`,
+      tpText: `Peserta didik mampu mengevaluasi efektivitas solusi yang dihasilkan dan melakukan refleksi diri atas capaian Semester 1.`,
+      dimensiProfil: ["Kemandirian", "Keimanan dan ketakwaan"],
+      alokasiWaktu: "4 JP",
+    },
+
+    // --- SEMESTER 2 - BAB 3 (4 TPs) ---
+    {
+      bab: `BAB 3: Pendalaman & Pemecahan Masalah Kompleks ${defaultSubject}`,
+      kode: "TP.2.3.1",
+      semester: 2,
+      kelasTarget: targetK,
+      lingkupMateri: `Analisis Lanjutan ${defaultSubject} Semester 2`,
+      tpText: `Peserta didik mampu menganalisis permasalahan kompleks terkait materi ${defaultSubject} pada ${targetK} Semester 2.`,
+      dimensiProfil: ["Penalaran kritis", "Kreativitas"],
+      alokasiWaktu: "4 JP",
+    },
+    {
+      bab: `BAB 3: Pendalaman & Pemecahan Masalah Kompleks ${defaultSubject}`,
+      kode: "TP.2.3.2",
+      semester: 2,
+      kelasTarget: targetK,
+      lingkupMateri: `Desain Solusi & Inovasi Karya`,
+      tpText: `Peserta didik mampu merancang gagasan inovatif atau karya kreatif untuk menyelesaikan kasus nyata ${defaultSubject}.`,
+      dimensiProfil: ["Kreativitas", "Kolaborasi"],
+      alokasiWaktu: "4 JP",
+    },
+    {
+      bab: `BAB 3: Pendalaman & Pemecahan Masalah Kompleks ${defaultSubject}`,
+      kode: "TP.2.3.3",
+      semester: 2,
+      kelasTarget: targetK,
+      lingkupMateri: `Uji Coba & Refleksi Solusi`,
+      tpText: `Peserta didik mampu menguji coba karya atau strategi pemecahan masalah serta merevisi berdasarkan umpan balik.`,
+      dimensiProfil: ["Penalaran kritis", "Kemandirian"],
+      alokasiWaktu: "4 JP",
+    },
+    {
+      bab: `BAB 3: Pendalaman & Pemecahan Masalah Kompleks ${defaultSubject}`,
+      kode: "TP.2.3.4",
+      semester: 2,
+      kelasTarget: targetK,
+      lingkupMateri: `Aksi Nyata & Komitmen Lulusan`,
+      tpText: `Peserta didik mampu mengomunikasikan hasil aksi nyata pembelajaran 1 tahun utuh serta menerapkan nilai kewargaan dan kesehatan.`,
+      dimensiProfil: ["Kewargaan", "Komunikasi", "Kesehatan"],
       alokasiWaktu: "4 JP",
     },
   ];

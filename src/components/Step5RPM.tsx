@@ -7,6 +7,10 @@ interface Step5Props {
   atpList: ATPItem[];
   activeCP: CPData | null;
   identity: SchoolIdentity;
+  initialKarakteristikMurid?: string;
+  selectedDimensi?: DimensiProfil[];
+  selectedPendekatan?: string[];
+  selectedMetode?: string[];
   onProceedToJurnal: () => void;
 }
 
@@ -25,13 +29,24 @@ export const Step5RPM: React.FC<Step5Props> = ({
   atpList,
   activeCP,
   identity,
+  initialKarakteristikMurid,
+  selectedDimensi,
+  selectedPendekatan,
+  selectedMetode,
   onProceedToJurnal,
 }) => {
   const [selectedAtpIndex, setSelectedAtpIndex] = useState<number>(0);
   const [isGenerating, setIsGenerating] = useState(false);
   const [karakteristikMurid, setKarakteristikMurid] = useState(
-    "Gaya belajar beragam (visual & kinestetik), berminat pada eksperimen langsung dan media interaktif."
+    initialKarakteristikMurid ||
+      "Gaya belajar beragam (visual & kinestetik), berminat pada eksperimen langsung dan media interaktif."
   );
+
+  useEffect(() => {
+    if (initialKarakteristikMurid) {
+      setKarakteristikMurid(initialKarakteristikMurid);
+    }
+  }, [initialKarakteristikMurid]);
   const [karakteristikMateri, setKarakteristikMateri] = useState(
     "Konseptual & eksploratif, membutuhkan pengamatan kontekstual lingkungan sekitar."
   );
@@ -43,6 +58,10 @@ export const Step5RPM: React.FC<Step5Props> = ({
   // Generate full RPM using AI
   const handleGenerateRPM = async () => {
     setIsGenerating(true);
+
+    const activeDimensiList = selectedDimensi && selectedDimensi.length > 0
+      ? selectedDimensi
+      : ["Penalaran kritis", "Kolaborasi", "Kreativitas", "Kemandirian"];
 
     try {
       const res = await fetch("/api/generate-rpm", {
@@ -57,7 +76,9 @@ export const Step5RPM: React.FC<Step5Props> = ({
           tpText: activeAtp?.tpText || "Tujuan Pembelajaran",
           karakteristikMurid,
           karakteristikMateri,
-          dimensiProfilSelected: ["Penalaran kritis", "Kolaborasi", "Kreativitas", "Komunikasi"],
+          dimensiProfilSelected: activeDimensiList,
+          pendekatan: selectedPendekatan || [],
+          metode: selectedMetode || [],
         }),
       });
 
@@ -256,9 +277,9 @@ export const Step5RPM: React.FC<Step5Props> = ({
                 <table className="w-full text-xs border border-slate-900 border-collapse">
                   <tbody>
                     <tr>
-                      <td className="border border-slate-900 p-2 font-bold w-40">Satuan Pendidikan</td>
+                      <td className="border border-slate-900 p-2 font-bold w-44">Satuan Pendidikan</td>
                       <td className="border border-slate-900 p-2">{identity.satuanPendidikan}</td>
-                      <td className="border border-slate-900 p-2 font-bold w-32">Kelas / Fase</td>
+                      <td className="border border-slate-900 p-2 font-bold w-36">Kelas / Fase</td>
                       <td className="border border-slate-900 p-2">{rpmData.identitas.kelasFase}</td>
                     </tr>
                     <tr>
@@ -275,103 +296,86 @@ export const Step5RPM: React.FC<Step5Props> = ({
                       <td className="border border-slate-900 p-2 font-bold">Tujuan Pembelajaran (TP)</td>
                       <td colSpan={3} className="border border-slate-900 p-2 font-bold text-blue-900">{rpmData.identitas.tp}</td>
                     </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* 2. 8 Dimensi Profil Lulusan */}
-              <div className="space-y-2">
-                <h4 className="font-bold text-sm bg-slate-100 p-2 border-l-4 border-amber-600 uppercase">
-                  2. Dimensi Profil Lulusan yang Ditumbuhkan
-                </h4>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 border border-slate-900 p-3">
-                  {ALL_DIMENSI_MAPPING.map((dim) => (
-                    <div key={dim.name} className="p-2 border border-slate-200 rounded">
-                      <div className="font-bold text-[11px] text-slate-800">✓ {dim.name}</div>
-                      <div className="text-[10px] text-slate-600 mt-0.5">Terintegrasi dalam aktivitas</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* 3. Identifikasi Pembelajaran */}
-              <div className="space-y-2">
-                <h4 className="font-bold text-sm bg-slate-100 p-2 border-l-4 border-amber-600 uppercase">
-                  3. Identifikasi Pembelajaran
-                </h4>
-                <table className="w-full text-xs border border-slate-900 border-collapse">
-                  <tbody>
                     <tr>
-                      <td className="border border-slate-900 p-2 font-bold w-44">Karakteristik Murid</td>
-                      <td className="border border-slate-900 p-2">{rpmData.identifikasiPembelajaran.karakteristikMurid}</td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-900 p-2 font-bold">Karakteristik Materi</td>
-                      <td className="border border-slate-900 p-2">{rpmData.identifikasiPembelajaran.karakteristikMateri}</td>
+                      <td className="border border-slate-900 p-2 font-bold">Dimensi Profil Lulusan (Pilihan Guru)</td>
+                      <td colSpan={3} className="border border-slate-900 p-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          {selectedDimensi && selectedDimensi.length > 0
+                            ? selectedDimensi.map((d) => (
+                                <span key={d} className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                                  ✓ {d}
+                                </span>
+                              ))
+                            : ["Penalaran kritis", "Kolaborasi", "Kreativitas", "Kemandirian"].map((d) => (
+                                <span key={d} className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-800 border border-slate-300">
+                                  ✓ {d}
+                                </span>
+                              ))}
+                        </div>
+                      </td>
                     </tr>
                   </tbody>
                 </table>
               </div>
 
-              {/* 4. Pengalaman Belajar Mendalam */}
+              {/* 2. Pengalaman Belajar Mendalam */}
               <div className="space-y-2">
                 <h4 className="font-bold text-sm bg-slate-100 p-2 border-l-4 border-amber-600 uppercase">
-                  4. Pengalaman Belajar Mendalam (Deep Learning Steps)
+                  2. Pengalaman Belajar Mendalam (Deep Learning Steps)
                 </h4>
                 <table className="w-full text-xs border border-slate-900 border-collapse">
                   <tbody>
                     <tr>
-                      <td className="border border-slate-900 p-2 font-bold w-44 bg-amber-50">Memahami (Understanding)</td>
+                      <td className="border border-slate-900 p-2 font-bold w-44 bg-amber-50/80">Memahami (Understanding)</td>
                       <td className="border border-slate-900 p-2">{rpmData.pengalamanBelajarMendalam.memahami}</td>
                     </tr>
                     <tr>
-                      <td className="border border-slate-900 p-2 font-bold bg-amber-50">Mengaplikasikan (Applying)</td>
+                      <td className="border border-slate-900 p-2 font-bold bg-amber-50/80">Mengaplikasikan (Applying)</td>
                       <td className="border border-slate-900 p-2">{rpmData.pengalamanBelajarMendalam.mengaplikasikan}</td>
                     </tr>
                     <tr>
-                      <td className="border border-slate-900 p-2 font-bold bg-amber-50">Merefleksikan (Reflecting)</td>
+                      <td className="border border-slate-900 p-2 font-bold bg-amber-50/80">Merefleksikan (Reflecting)</td>
                       <td className="border border-slate-900 p-2">{rpmData.pengalamanBelajarMendalam.merefleksikan}</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
 
-              {/* 5. Desain Pembelajaran */}
+              {/* 3. Desain Pembelajaran */}
               <div className="space-y-2">
                 <h4 className="font-bold text-sm bg-slate-100 p-2 border-l-4 border-amber-600 uppercase">
-                  5. Desain Pembelajaran
+                  3. Desain Pembelajaran
                 </h4>
                 <table className="w-full text-xs border border-slate-900 border-collapse">
                   <tbody>
                     <tr>
-                      <td className="border border-slate-900 p-2 font-bold w-44">Praktik Pedagogis</td>
-                      <td className="border border-slate-900 p-2">{rpmData.desainPembelajaran.praktikPedagogis}</td>
+                      <td className="border border-slate-900 p-2 font-bold w-44" rowSpan={2}>
+                        Praktik Pedagogis
+                      </td>
+                      <td className="border border-slate-900 p-2 font-bold w-36 bg-slate-50">Kemitraan Belajar</td>
+                      <td className="border border-slate-900 p-2">{rpmData.desainPembelajaran.kemitraanBelajar || "Diskusi kelompok sebaya (peer learning) dan umpan balik antar kelompok."}</td>
                     </tr>
                     <tr>
-                      <td className="border border-slate-900 p-2 font-bold">Kemitraan Belajar</td>
-                      <td className="border border-slate-900 p-2">{rpmData.desainPembelajaran.kemitraanBelajar}</td>
+                      <td className="border border-slate-900 p-2 font-bold bg-slate-50">Lingkungan Belajar</td>
+                      <td className="border border-slate-900 p-2">{rpmData.desainPembelajaran.lingkunganBelajar || "Ruang kelas fleksibel dan kondusif yang mendukung interaksi aktif."}</td>
                     </tr>
                     <tr>
-                      <td className="border border-slate-900 p-2 font-bold">Lingkungan Belajar</td>
-                      <td className="border border-slate-900 p-2">{rpmData.desainPembelajaran.lingkunganBelajar}</td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-900 p-2 font-bold">Teknologi Digital</td>
-                      <td className="border border-slate-900 p-2">{rpmData.desainPembelajaran.pemanfaatanTeknologiDigital}</td>
+                      <td colSpan={2} className="border border-slate-900 p-2 font-bold">Pemanfaatan Teknologi Digital</td>
+                      <td className="border border-slate-900 p-2">{rpmData.desainPembelajaran.pemanfaatanTeknologiDigital || "Penggunaan media presentasi visual, video edukasi, dan kuis interaktif digital."}</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
 
-              {/* 6. Tahapan Pembelajaran (with Labels) */}
+              {/* 4. Tahapan Pembelajaran */}
               <div className="space-y-2">
                 <h4 className="font-bold text-sm bg-slate-100 p-2 border-l-4 border-amber-600 uppercase">
-                  6. Tahapan Pembelajaran
+                  4. Tahapan Pembelajaran
                 </h4>
                 
                 {/* Pembukaan */}
                 <div className="border border-slate-900 p-3 space-y-1">
-                  <div className="font-bold text-xs underline">
+                  <div className="font-bold text-xs underline text-amber-900">
                     A. Pembukaan — [{rpmData.tahapanPembelajaran.pembukaan.labelPrinsipMendalam}]
                   </div>
                   <ul className="list-disc pl-5 space-y-1">
@@ -383,7 +387,7 @@ export const Step5RPM: React.FC<Step5Props> = ({
 
                 {/* Inti */}
                 <div className="border border-slate-900 p-3 space-y-1">
-                  <div className="font-bold text-xs underline">
+                  <div className="font-bold text-xs underline text-amber-900">
                     B. Kegiatan Inti — [{rpmData.tahapanPembelajaran.inti.labelPrinsipMendalam}]
                   </div>
                   <ul className="list-disc pl-5 space-y-1">
@@ -393,9 +397,9 @@ export const Step5RPM: React.FC<Step5Props> = ({
                   </ul>
                 </div>
 
-                {/* Penutup */}
+                {/* Penutup / Refleksi */}
                 <div className="border border-slate-900 p-3 space-y-1">
-                  <div className="font-bold text-xs underline">
+                  <div className="font-bold text-xs underline text-amber-900">
                     C. Penutup & Refleksi — [{rpmData.tahapanPembelajaran.penutup.labelPrinsipMendalam}]
                   </div>
                   <ul className="list-disc pl-5 space-y-1">
@@ -406,10 +410,10 @@ export const Step5RPM: React.FC<Step5Props> = ({
                 </div>
               </div>
 
-              {/* 7. Asesmen */}
+              {/* 5. Asesmen Pembelajaran */}
               <div className="space-y-2">
                 <h4 className="font-bold text-sm bg-slate-100 p-2 border-l-4 border-amber-600 uppercase">
-                  7. Asesmen Pembelajaran
+                  5. Asesmen Pembelajaran
                 </h4>
                 <table className="w-full text-xs border border-slate-900 border-collapse">
                   <tbody>
@@ -429,10 +433,10 @@ export const Step5RPM: React.FC<Step5Props> = ({
                 </table>
               </div>
 
-              {/* 8. Refleksi Guru dan Murid */}
+              {/* 6. Refleksi Guru dan Murid */}
               <div className="space-y-2">
                 <h4 className="font-bold text-sm bg-slate-100 p-2 border-l-4 border-amber-600 uppercase">
-                  8. Refleksi Guru dan Murid
+                  6. Refleksi Guru dan Murid
                 </h4>
                 <table className="w-full text-xs border border-slate-900 border-collapse">
                   <tbody>

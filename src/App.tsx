@@ -1,18 +1,41 @@
 import React, { useState } from "react";
 import { Header } from "./components/Header";
 import { IdentityModal } from "./components/IdentityModal";
+import { HomeLandingScreen } from "./components/HomeLandingScreen";
 import { Step1CPToTP } from "./components/Step1CPToTP";
 import { Step2ATP } from "./components/Step2ATP";
 import { Step3ProtaPromes } from "./components/Step3ProtaPromes";
 import { Step4KKTP } from "./components/Step4KKTP";
 import { Step5RPM } from "./components/Step5RPM";
 import { Step6Jurnal } from "./components/Step6Jurnal";
+import { QuickTPShortcut, QuickData } from "./components/QuickTPShortcut";
 import { SchoolIdentity, CPData, TPItem, ATPItem } from "./types";
 import { CP_DATABASE } from "./data/cpDatabase";
+import { Zap, Edit3, BookOpen } from "lucide-react";
 
 export default function App() {
+  const [activeMenu, setActiveMenu] = useState<"home" | "cp_analysis" | "quick_tp">("home");
   const [activeStep, setActiveStep] = useState<number>(1);
+  const [quickRpmGenerated, setQuickRpmGenerated] = useState<boolean>(false);
+  const [quickMenuData, setQuickMenuData] = useState<QuickData>({
+    mapel: "Matematika",
+    kelasFase: "Kelas 4 / Fase B",
+    alokasiWaktu: "4 JP per minggu (2 Pertemuan)",
+    karakteristikMurid: "Gaya belajar beragam (visual & kinestetik), 25% murid memerlukan pendampingan khusus membaca soal cerita, serta menyukai kegiatan eksperimen kelompok dan media konkret.",
+    manualTPs: [],
+    selectedDimensi: ["Penalaran kritis", "Kolaborasi", "Kreativitas", "Kemandirian"],
+    selectedPendekatan: [
+      "Pembelajaran Mendalam (Deep Learning)",
+      "Pembelajaran Berdiferensiasi",
+    ],
+    selectedMetode: [
+      "Diskusi Kelompok & Presentasi",
+      "Eksperimen / Praktikum Konkret",
+      "Tanya Jawab Interaktif & Refleksi",
+    ],
+  });
   const [isIdentityModalOpen, setIsIdentityModalOpen] = useState<boolean>(false);
+  const [customKarakterMurid, setCustomKarakterMurid] = useState<string>("");
 
   // Default School Identity State
   const [identity, setIdentity] = useState<SchoolIdentity>({
@@ -36,8 +59,9 @@ export default function App() {
   const [savedTPs, setSavedTPs] = useState<TPItem[]>([
     {
       id: "tp-def-1",
-      kode: "TP.1",
-      lingkupMateri: "Bagian Tubuh Tumbuhan",
+      kode: "TP.1.1",
+      semester: 1,
+      lingkupMateri: "Bagian Tubuh Tumbuhan & Fungsinya",
       tpText: "Peserta didik dapat menganalisis hubungan antara bentuk dan fungsi bagian tubuh tumbuhan melalui pengamatan lingkungan sekitar.",
       dimensiProfil: ["Penalaran kritis", "Kreativitas", "Kolaborasi"],
       alokasiWaktu: "4 JP",
@@ -45,8 +69,9 @@ export default function App() {
     },
     {
       id: "tp-def-2",
-      kode: "TP.2",
-      lingkupMateri: "Proses Fotosintesis",
+      kode: "TP.1.2",
+      semester: 1,
+      lingkupMateri: "Proses Fotosintesis & Ekosistem",
       tpText: "Peserta didik mampu mensimulasikan proses fotosintesis pada tumbuhan dan dampaknya terhadap ketersediaan oksigen bumi.",
       dimensiProfil: ["Penalaran kritis", "Kolaborasi", "Komunikasi"],
       alokasiWaktu: "4 JP",
@@ -54,7 +79,8 @@ export default function App() {
     },
     {
       id: "tp-def-3",
-      kode: "TP.3",
+      kode: "TP.1.3",
+      semester: 1,
       lingkupMateri: "Siklus Hidup Tumbuhan",
       tpText: "Peserta didik dapat membuat bagan alur siklus hidup tumbuhan perkembangbiakan vegetatif dan generatif.",
       dimensiProfil: ["Kreativitas", "Kemandirian"],
@@ -63,9 +89,30 @@ export default function App() {
     },
     {
       id: "tp-def-4",
-      kode: "TP.4",
-      lingkupMateri: "Interaksi Tumbuhan & Ekosistem",
-      tpText: "Peserta didik dapat mengidentifikasi peran tumbuhan sebagai produsen utama dalam rantai makanan ekosistem lokal.",
+      kode: "TP.2.1",
+      semester: 2,
+      lingkupMateri: "Wujud Zat & Perubahannya",
+      tpText: "Peserta didik dapat menganalisis wujud zat (padat, cair, gas) serta perubahan wujud zat dalam kehidupan sehari-hari.",
+      dimensiProfil: ["Penalaran kritis", "Kemandirian"],
+      alokasiWaktu: "4 JP",
+      selected: true,
+    },
+    {
+      id: "tp-def-5",
+      kode: "TP.2.2",
+      semester: 2,
+      lingkupMateri: "Gaya & Gerak di Lingkungan Sekitar",
+      tpText: "Peserta didik mampu mengidentifikasi ragam gaya (otot, gesek, magnet, gravitasi) dan pengaruhnya terhadap gerak benda.",
+      dimensiProfil: ["Penalaran kritis", "Kreativitas"],
+      alokasiWaktu: "4 JP",
+      selected: true,
+    },
+    {
+      id: "tp-def-6",
+      kode: "TP.2.3",
+      semester: 2,
+      lingkupMateri: "Pelestarian Alam & Tradisi Lokal",
+      tpText: "Peserta didik dapat mengevaluasi upaya pelestarian lingkungan serta ragam tradisi/budaya di daerah tempat tinggalnya.",
       dimensiProfil: ["Kewargaan", "Keimanan dan ketakwaan"],
       alokasiWaktu: "4 JP",
       selected: true,
@@ -148,7 +195,83 @@ export default function App() {
 
   // Shortcut Handler: "Pintas: Sudah Punya TP ➔ RPM"
   const handleQuickJumpRPM = () => {
-    setActiveStep(5);
+    setActiveMenu("quick_tp");
+  };
+
+  // Menu 2: Generate Quick RPM from manual TP input
+  const handleGenerateQuickRPM = (data: {
+    mapel: string;
+    kelasFase: string;
+    alokasiWaktu: string;
+    karakteristikMurid: string;
+    tpList: TPItem[];
+    pendekatan?: string[];
+    metode?: string[];
+    manualTPsRaw?: { id: string; kode: string; semester: 1 | 2; text: string; materi: string }[];
+    selectedDimensi?: any[];
+  }) => {
+    // Save state so going back to edit TP keeps everything intact
+    setQuickMenuData({
+      mapel: data.mapel,
+      kelasFase: data.kelasFase,
+      alokasiWaktu: data.alokasiWaktu,
+      karakteristikMurid: data.karakteristikMurid,
+      manualTPs: data.manualTPsRaw || data.tpList.map((t) => ({ id: t.id, kode: t.kode, semester: t.semester || 1, text: t.tpText, materi: t.lingkupMateri })),
+      selectedDimensi: (data.selectedDimensi as any) || ["Penalaran kritis", "Kolaborasi", "Kreativitas", "Kemandirian"],
+      selectedPendekatan: data.pendekatan || [],
+      selectedMetode: data.metode || [],
+    });
+
+    // 1. Create synthetic CPData matching teacher's input
+    const syntheticCP: CPData = {
+      id: `cp-quick-${Date.now()}`,
+      jenjang: "SD",
+      fase: data.kelasFase.includes("Fase A")
+        ? "Fase A"
+        : data.kelasFase.includes("Fase B")
+        ? "Fase B"
+        : data.kelasFase.includes("Fase C")
+        ? "Fase C"
+        : data.kelasFase.includes("Fase D")
+        ? "Fase D"
+        : "Fase E",
+      kelas: data.kelasFase.split("/")[0]?.trim() || "Kelas Target",
+      mapel: data.mapel,
+      elemen: `Capaian Pembelajaran Utama - ${data.mapel}`,
+      cpText: `Peserta didik mampu menguasai kompetensi dasar ${data.mapel} pada ${data.kelasFase} secara mendalam, kritis, dan komunikatif sesuai dengan alokasi ${data.alokasiWaktu}.`,
+      sumber: "Daftar TP Mandiri Guru",
+    };
+
+    setActiveCP(syntheticCP);
+    setSavedTPs(data.tpList);
+
+    let combinedKarakter = data.karakteristikMurid;
+    if (data.pendekatan && data.pendekatan.length > 0) {
+      combinedKarakter += ` | Pendekatan Pembelajaran: ${data.pendekatan.join(", ")}`;
+    }
+    if (data.metode && data.metode.length > 0) {
+      combinedKarakter += ` | Metode Pembelajaran: ${data.metode.join(", ")}`;
+    }
+    setCustomKarakterMurid(combinedKarakter);
+
+    // 2. Generate ATP list from manual TPs
+    const newAtpList: ATPItem[] = data.tpList.map((tp, idx) => ({
+      id: `atp-quick-${Date.now()}-${idx}`,
+      urutan: idx + 1,
+      elemen: syntheticCP.elemen,
+      cpText: syntheticCP.cpText,
+      tpKode: tp.kode,
+      tpText: tp.tpText,
+      materiTopik: tp.lingkupMateri,
+      atpDeskripsi: `Alur tujuan pembelajaran ke-${idx + 1}: ${tp.tpText.slice(0, 50)}...`,
+      alokasiWaktu: tp.alokasiWaktu || "4 JP",
+      semester: tp.semester || 1,
+    }));
+
+    setAtpList(newAtpList);
+
+    // Stay in Menu 2! Set quickRpmGenerated = true
+    setQuickRpmGenerated(true);
   };
 
   return (
@@ -157,6 +280,8 @@ export default function App() {
       <Header
         activeStep={activeStep}
         setActiveStep={setActiveStep}
+        activeMenu={activeMenu}
+        setActiveMenu={setActiveMenu}
         identity={identity}
         onOpenIdentityModal={() => setIsIdentityModalOpen(true)}
         onQuickJumpRPM={handleQuickJumpRPM}
@@ -164,57 +289,141 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="flex-1 pb-16">
-        {activeStep === 1 && (
-          <Step1CPToTP
-            onProceedToATP={handleProceedToATP}
-            savedTPs={savedTPs}
-            currentCP={activeCP}
+        {/* HOME: Landing Menu Chooser */}
+        {activeMenu === "home" && (
+          <HomeLandingScreen
+            identity={identity}
+            onSelectMenu1={() => {
+              setActiveMenu("cp_analysis");
+              setActiveStep(1);
+            }}
+            onSelectMenu2={() => {
+              setActiveMenu("quick_tp");
+            }}
           />
         )}
 
-        {activeStep === 2 && (
-          <Step2ATP
-            selectedTPs={savedTPs}
-            activeCP={activeCP}
-            identity={identity}
-            atpList={atpList}
-            setAtpList={setAtpList}
-            onProceedToProta={() => setActiveStep(3)}
-            onProceedToRPM={() => setActiveStep(5)}
-          />
+        {/* MENU 2: Jalur Pintas (TP Mandiri Guru) */}
+        {activeMenu === "quick_tp" && (
+          <>
+            {!quickRpmGenerated ? (
+              <QuickTPShortcut
+                identity={identity}
+                initialData={quickMenuData}
+                onGenerateQuickRPM={handleGenerateQuickRPM}
+                onGoToMenu1={() => setActiveMenu("cp_analysis")}
+              />
+            ) : (
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+                {/* Menu 2 Header Banner for Generated RPM */}
+                <div className="bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 rounded-2xl p-5 text-white shadow-md flex flex-wrap items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center space-x-2 bg-black/20 text-amber-200 text-xs font-bold px-3 py-1 rounded-full border border-white/20">
+                      <Zap className="w-3.5 h-3.5 text-amber-300 fill-current" />
+                      <span>MENU 2: MODUL RPM DARI TP MANDIRI GURU</span>
+                    </div>
+                    <h2 className="text-lg font-extrabold">
+                      Modul Rencana Pembelajaran Mendalam (RPM) Hasil TP Mandiri
+                    </h2>
+                    <p className="text-xs text-amber-100">
+                      Mata Pelajaran: <strong>{activeCP?.mapel}</strong> ({savedTPs.length} TP Mandiri Terproses)
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => setQuickRpmGenerated(false)}
+                      className="px-4 py-2 bg-white text-slate-900 font-extrabold text-xs rounded-xl hover:bg-amber-50 transition-all border border-amber-200 shadow-xs flex items-center space-x-1.5"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 text-amber-700" />
+                      <span>✏️ Ubah / Tambah TP Mandiri</span>
+                    </button>
+                    <button
+                      onClick={() => setActiveMenu("cp_analysis")}
+                      className="px-4 py-2 bg-black/20 hover:bg-black/30 text-white font-bold text-xs rounded-xl border border-white/30 transition-all flex items-center space-x-1.5"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>📘 Ke Menu 1 (Analisis CP)</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Step 5 RPM Component rendered directly in Menu 2 */}
+                <Step5RPM
+                  atpList={atpList}
+                  activeCP={activeCP}
+                  identity={identity}
+                  initialKarakteristikMurid={customKarakterMurid}
+                  selectedDimensi={quickMenuData.selectedDimensi}
+                  selectedPendekatan={quickMenuData.selectedPendekatan}
+                  selectedMetode={quickMenuData.selectedMetode}
+                  onProceedToJurnal={() => {
+                    setActiveMenu("cp_analysis");
+                    setActiveStep(6);
+                  }}
+                />
+              </div>
+            )}
+          </>
         )}
 
-        {activeStep === 3 && (
-          <Step3ProtaPromes
-            atpList={atpList}
-            identity={identity}
-            onProceedToKKTP={() => setActiveStep(4)}
-            onProceedToRPM={() => setActiveStep(5)}
-          />
-        )}
+        {/* MENU 1: Analisis CP Lengkap & Step Flow */}
+        {activeMenu === "cp_analysis" && (
+          <>
+            {activeStep === 1 && (
+              <Step1CPToTP
+                onProceedToATP={handleProceedToATP}
+                savedTPs={savedTPs}
+                currentCP={activeCP}
+              />
+            )}
 
-        {activeStep === 4 && (
-          <Step4KKTP
-            atpList={atpList}
-            identity={identity}
-            onProceedToRPM={() => setActiveStep(5)}
-          />
-        )}
+            {activeStep === 2 && (
+              <Step2ATP
+                selectedTPs={savedTPs}
+                activeCP={activeCP}
+                identity={identity}
+                atpList={atpList}
+                setAtpList={setAtpList}
+                onProceedToProta={() => setActiveStep(3)}
+                onProceedToRPM={() => setActiveStep(5)}
+              />
+            )}
 
-        {activeStep === 5 && (
-          <Step5RPM
-            atpList={atpList}
-            activeCP={activeCP}
-            identity={identity}
-            onProceedToJurnal={() => setActiveStep(6)}
-          />
-        )}
+            {activeStep === 3 && (
+              <Step3ProtaPromes
+                atpList={atpList}
+                identity={identity}
+                onProceedToKKTP={() => setActiveStep(4)}
+                onProceedToRPM={() => setActiveStep(5)}
+              />
+            )}
 
-        {activeStep === 6 && (
-          <Step6Jurnal
-            atpList={atpList}
-            identity={identity}
-          />
+            {activeStep === 4 && (
+              <Step4KKTP
+                atpList={atpList}
+                identity={identity}
+                onProceedToRPM={() => setActiveStep(5)}
+              />
+            )}
+
+            {activeStep === 5 && (
+              <Step5RPM
+                atpList={atpList}
+                activeCP={activeCP}
+                identity={identity}
+                initialKarakteristikMurid={customKarakterMurid}
+                onProceedToJurnal={() => setActiveStep(6)}
+              />
+            )}
+
+            {activeStep === 6 && (
+              <Step6Jurnal
+                atpList={atpList}
+                identity={identity}
+              />
+            )}
+          </>
         )}
       </main>
 

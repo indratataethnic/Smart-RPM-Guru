@@ -10,6 +10,7 @@ export interface CPData {
   mapel: string;
   elemen: string;
   cpText: string;
+  sumber?: string;
 }
 
 export type DimensiProfil =
@@ -25,10 +26,13 @@ export type DimensiProfil =
 export interface TPItem {
   id: string;
   kode: string;
+  bab?: string;
   lingkupMateri: string;
   tpText: string;
   dimensiProfil: DimensiProfil[];
   alokasiWaktu: string;
+  semester?: 1 | 2;
+  kelasTarget?: string;
   selected?: boolean;
 }
 
