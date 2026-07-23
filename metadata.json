@@ -1,0 +1,6 @@
+{
+  "name": "Smart RPM",
+  "description": "Aplikasi Smart Rencana Pembelajaran Mendalam Kurikulum Merdeka untuk Guru",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
