@@ -9,7 +9,7 @@ import { Step4KKTP } from "./components/Step4KKTP";
 import { Step5RPM } from "./components/Step5RPM";
 import { Step6Jurnal } from "./components/Step6Jurnal";
 import { QuickTPShortcut, QuickData } from "./components/QuickTPShortcut";
-import { SchoolIdentity, CPData, TPItem, ATPItem } from "./types";
+import { SchoolIdentity, CPData, TPItem, ATPItem, RPMData } from "./types";
 import { CP_DATABASE } from "./data/cpDatabase";
 import { Zap, Edit3, BookOpen } from "lucide-react";
 
@@ -170,6 +170,12 @@ export default function App() {
     },
   ]);
 
+  // Persistent RPM Cache state across step navigation
+  const [rpmCache, setRpmCache] = useState<Record<string, RPMData>>({});
+
+  // Menu 2 independent sub-tab state (RPM, KKTP, Jurnal)
+  const [quickSubTab, setQuickSubTab] = useState<"rpm" | "kktp" | "jurnal">("rpm");
+
   // Step Progression Handler from Step 1
   const handleProceedToATP = (selectedTPs: TPItem[], cpObj: CPData) => {
     setActiveCP(cpObj);
@@ -270,7 +276,8 @@ export default function App() {
 
     setAtpList(newAtpList);
 
-    // Stay in Menu 2! Set quickRpmGenerated = true
+    // Reset sub-tab to RPM & Stay in Menu 2
+    setQuickSubTab("rpm");
     setQuickRpmGenerated(true);
   };
 
@@ -323,45 +330,90 @@ export default function App() {
                       <span>MENU 2: MODUL RPM DARI TP MANDIRI GURU</span>
                     </div>
                     <h2 className="text-lg font-extrabold">
-                      Modul Rencana Pembelajaran Mendalam (RPM) Hasil TP Mandiri
+                      Perencanaan Pembelajaran Mandiri (Jalur Pintas Guru)
                     </h2>
                     <p className="text-xs text-amber-100">
-                      Mata Pelajaran: <strong>{activeCP?.mapel}</strong> ({savedTPs.length} TP Mandiri Terproses)
+                      Mata Pelajaran: <strong>{activeCP?.mapel}</strong> ({atpList.length} TP Mandiri Terproses)
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      onClick={() => setQuickRpmGenerated(false)}
-                      className="px-4 py-2 bg-white text-slate-900 font-extrabold text-xs rounded-xl hover:bg-amber-50 transition-all border border-amber-200 shadow-xs flex items-center space-x-1.5"
-                    >
-                      <Edit3 className="w-3.5 h-3.5 text-amber-700" />
-                      <span>✏️ Ubah / Tambah TP Mandiri</span>
-                    </button>
-                    <button
-                      onClick={() => setActiveMenu("cp_analysis")}
-                      className="px-4 py-2 bg-black/20 hover:bg-black/30 text-white font-bold text-xs rounded-xl border border-white/30 transition-all flex items-center space-x-1.5"
-                    >
-                      <BookOpen className="w-3.5 h-3.5" />
-                      <span>📘 Ke Menu 1 (Analisis CP)</span>
-                    </button>
-                  </div>
+                  <button
+                    onClick={() => setQuickRpmGenerated(false)}
+                    className="px-4 py-2 bg-white text-slate-900 font-extrabold text-xs rounded-xl hover:bg-amber-50 transition-all border border-amber-200 shadow-xs flex items-center space-x-1.5 cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5 text-amber-700" />
+                    <span>✏️ Ubah / Tambah TP Mandiri</span>
+                  </button>
                 </div>
 
-                {/* Step 5 RPM Component rendered directly in Menu 2 */}
-                <Step5RPM
-                  atpList={atpList}
-                  activeCP={activeCP}
-                  identity={identity}
-                  initialKarakteristikMurid={customKarakterMurid}
-                  selectedDimensi={quickMenuData.selectedDimensi}
-                  selectedPendekatan={quickMenuData.selectedPendekatan}
-                  selectedMetode={quickMenuData.selectedMetode}
-                  onProceedToJurnal={() => {
-                    setActiveMenu("cp_analysis");
-                    setActiveStep(6);
-                  }}
-                />
+                {/* Self-contained Sub-tabs for Menu 2 */}
+                <div className="bg-white rounded-2xl border border-slate-200 p-2 shadow-xs flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => setQuickSubTab("rpm")}
+                    className={`flex-1 min-w-[180px] px-4 py-2.5 rounded-xl font-extrabold text-xs flex items-center justify-center space-x-2 transition-all cursor-pointer ${
+                      quickSubTab === "rpm"
+                        ? "bg-amber-600 text-white shadow-md"
+                        : "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200/60"
+                    }`}
+                  >
+                    <span>📝 Modul RPM (Rencana Pembelajaran)</span>
+                  </button>
+
+                  <button
+                    onClick={() => setQuickSubTab("kktp")}
+                    className={`flex-1 min-w-[180px] px-4 py-2.5 rounded-xl font-extrabold text-xs flex items-center justify-center space-x-2 transition-all cursor-pointer ${
+                      quickSubTab === "kktp"
+                        ? "bg-amber-600 text-white shadow-md"
+                        : "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200/60"
+                    }`}
+                  >
+                    <span>📊 Rubrik KKTP</span>
+                  </button>
+
+                  <button
+                    onClick={() => setQuickSubTab("jurnal")}
+                    className={`flex-1 min-w-[180px] px-4 py-2.5 rounded-xl font-extrabold text-xs flex items-center justify-center space-x-2 transition-all cursor-pointer ${
+                      quickSubTab === "jurnal"
+                        ? "bg-amber-600 text-white shadow-md"
+                        : "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200/60"
+                    }`}
+                  >
+                    <span>📖 Jurnal Harian Mengajar</span>
+                  </button>
+                </div>
+
+                {/* Render active sub-tab view inside Menu 2 */}
+                {quickSubTab === "rpm" && (
+                  <Step5RPM
+                    atpList={atpList}
+                    activeCP={activeCP}
+                    identity={identity}
+                    initialKarakteristikMurid={customKarakterMurid}
+                    selectedDimensi={quickMenuData.selectedDimensi}
+                    selectedPendekatan={quickMenuData.selectedPendekatan}
+                    selectedMetode={quickMenuData.selectedMetode}
+                    rpmCache={rpmCache}
+                    setRpmCache={setRpmCache}
+                    onProceedToKKTP={() => setQuickSubTab("kktp")}
+                    onProceedToJurnal={() => setQuickSubTab("jurnal")}
+                  />
+                )}
+
+                {quickSubTab === "kktp" && (
+                  <Step4KKTP
+                    atpList={atpList}
+                    identity={identity}
+                    onProceedToRPM={() => setQuickSubTab("rpm")}
+                    onProceedToJurnal={() => setQuickSubTab("jurnal")}
+                  />
+                )}
+
+                {quickSubTab === "jurnal" && (
+                  <Step6Jurnal
+                    atpList={atpList}
+                    identity={identity}
+                  />
+                )}
               </div>
             )}
           </>
@@ -404,6 +456,7 @@ export default function App() {
                 atpList={atpList}
                 identity={identity}
                 onProceedToRPM={() => setActiveStep(5)}
+                onProceedToJurnal={() => setActiveStep(6)}
               />
             )}
 
@@ -413,6 +466,12 @@ export default function App() {
                 activeCP={activeCP}
                 identity={identity}
                 initialKarakteristikMurid={customKarakterMurid}
+                selectedDimensi={quickMenuData.selectedDimensi}
+                selectedPendekatan={quickMenuData.selectedPendekatan}
+                selectedMetode={quickMenuData.selectedMetode}
+                rpmCache={rpmCache}
+                setRpmCache={setRpmCache}
+                onProceedToKKTP={() => setActiveStep(4)}
                 onProceedToJurnal={() => setActiveStep(6)}
               />
             )}

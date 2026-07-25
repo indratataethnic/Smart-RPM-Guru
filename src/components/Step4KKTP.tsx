@@ -7,12 +7,14 @@ interface Step4Props {
   atpList: ATPItem[];
   identity: SchoolIdentity;
   onProceedToRPM: () => void;
+  onProceedToJurnal?: () => void;
 }
 
 export const Step4KKTP: React.FC<Step4Props> = ({
   atpList,
   identity,
   onProceedToRPM,
+  onProceedToJurnal,
 }) => {
   const [selectedTpIndex, setSelectedTpIndex] = useState<number>(0);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -253,14 +255,24 @@ export const Step4KKTP: React.FC<Step4Props> = ({
         </div>
 
         {/* Step Progression */}
-        <div className="pt-6 border-t border-slate-200 flex items-center justify-end">
+        <div className="pt-6 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <button
             onClick={onProceedToRPM}
-            className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-bold text-xs px-6 py-2.5 rounded-xl shadow-lg shadow-amber-500/20 flex items-center space-x-2 transition-all transform hover:scale-[1.01]"
+            className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-md flex items-center space-x-2 transition-all"
           >
-            <span>Lanjut ke Langkah 5: Modul RPM (Rencana Pembelajaran Mendalam)</span>
+            <span>Modul RPM (Langkah 5)</span>
             <ArrowRight className="w-4 h-4" />
           </button>
+
+          {onProceedToJurnal && (
+            <button
+              onClick={onProceedToJurnal}
+              className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-6 py-2.5 rounded-xl shadow-lg shadow-blue-500/20 flex items-center space-x-2 transition-all transform hover:scale-[1.01]"
+            >
+              <span>Lanjut ke Langkah 6: 📖 Jurnal Harian Mengajar Guru</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
     </div>

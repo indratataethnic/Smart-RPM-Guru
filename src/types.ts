@@ -162,13 +162,15 @@ export interface JurnalEntry {
   jamKe: string;
   mapel: string;
   kelasFase: string;
-  materiTp: string;
+  materiPokok: string;
+  tpText: string;
+  materiTp?: string;
   ringkasanKegiatan: {
     pembukaan: string;
     inti: string;
     penutup: string;
   };
-  presensi: PresensiData;
+  presensi?: PresensiData;
   refleksiKejadianHarian: string;
   saranTindakLanjut?: string;
 }

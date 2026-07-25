@@ -16,13 +16,13 @@ export const Step6Jurnal: React.FC<Step6Props> = ({ atpList, identity }) => {
       jamKe: "1 - 2",
       mapel: "IPAS",
       kelasFase: "Kelas 4 / Fase B",
-      materiTp: atpList[0]?.materiTopik || "Sistem Organ Tubuh & Lingkungan",
+      materiPokok: atpList[0]?.materiTopik || "Sistem Organ Tubuh & Lingkungan",
+      tpText: atpList[0]?.tpText || "[TP.1] Menganalisis bagian-bagian tubuh tumbuhan dan fungsinya dalam kehidupan sehari-hari.",
       ringkasanKegiatan: {
         pembukaan: "Menyapa siswa, berdoa bersama, dan apersepsi melalui pertanyaan pemantik mengenai bentuk daun.",
         inti: "Diskusi kelompok mengamati spesimen daun di kebun sekolah dan mempresentasikan hasilnya.",
         penutup: "Menyimpulkan fungsi fotosintesis dan melakukan refleksi singkat.",
       },
-      presensi: { hadir: 26, sakit: 1, izin: 1, alpa: 0 },
       refleksiKejadianHarian: "Siswa sangat antusias saat praktik langsung outdoor. 2 siswa memerlukan pendampingan fokus.",
       saranTindakLanjut: "Perlu penguatan materi melalui gambar visual pada pertemuan berikutnya.",
     },
@@ -37,26 +37,27 @@ export const Step6Jurnal: React.FC<Step6Props> = ({ atpList, identity }) => {
   const [jamKe, setJamKe] = useState("1 - 2");
   const [mapel, setMapel] = useState("IPAS");
   const [kelasFase, setKelasFase] = useState("Kelas 4 / Fase B");
-  const [materiTp, setMateriTp] = useState("");
+  const [materiPokok, setMateriPokok] = useState("");
+  const [tpText, setTpText] = useState("");
   
   const [pembukaan, setPembukaan] = useState("");
   const [inti, setInti] = useState("");
   const [penutup, setPenutup] = useState("");
   
-  const [presensi, setPresensi] = useState<PresensiData>({ hadir: 28, sakit: 0, izin: 0, alpa: 0 });
   const [refleksi, setRefleksi] = useState("");
 
   const [isGeneratingAi, setIsGeneratingAi] = useState(false);
 
   // Quick Pick from ATP
   const handleQuickPickATP = (atp: ATPItem) => {
-    setMateriTp(`[${atp.tpKode}] ${atp.materiTopik}: ${atp.tpText}`);
+    setMateriPokok(atp.materiTopik || "Materi Pelajaran");
+    setTpText(`[${atp.tpKode || 'TP'}] ${atp.tpText}`);
   };
 
   // AI Assistant for Journal Entry
   const handleAiAssist = async () => {
-    if (!materiTp.trim()) {
-      alert("Pilih atau ketik Materi/TP terlebih dahulu.");
+    if (!materiPokok.trim() && !tpText.trim()) {
+      alert("Pilih atau isi Materi Pokok / TP terlebih dahulu.");
       return;
     }
     setIsGeneratingAi(true);
@@ -66,7 +67,7 @@ export const Step6Jurnal: React.FC<Step6Props> = ({ atpList, identity }) => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          tpText: materiTp,
+          tpText: `${materiPokok}: ${tpText}`,
           mapel,
           kelas: kelasFase,
         }),
@@ -105,9 +106,9 @@ export const Step6Jurnal: React.FC<Step6Props> = ({ atpList, identity }) => {
                 jamKe,
                 mapel,
                 kelasFase,
-                materiTp,
+                materiPokok: materiPokok || "Materi Pelajaran",
+                tpText: tpText || "Tujuan Pembelajaran",
                 ringkasanKegiatan: { pembukaan, inti, penutup },
-                presensi,
                 refleksiKejadianHarian: refleksi,
               }
             : item
@@ -121,16 +122,17 @@ export const Step6Jurnal: React.FC<Step6Props> = ({ atpList, identity }) => {
         jamKe,
         mapel,
         kelasFase,
-        materiTp: materiTp || "Materi Pelajaran",
+        materiPokok: materiPokok || "Materi Pelajaran",
+        tpText: tpText || "Tujuan Pembelajaran",
         ringkasanKegiatan: { pembukaan, inti, penutup },
-        presensi,
         refleksiKejadianHarian: refleksi || "Pembelajaran berjalan lancar.",
       };
       setJurnalList((prev) => [newEntry, ...prev]);
     }
 
     // Reset fields
-    setMateriTp("");
+    setMateriPokok("");
+    setTpText("");
     setPembukaan("");
     setInti("");
     setPenutup("");
@@ -144,11 +146,11 @@ export const Step6Jurnal: React.FC<Step6Props> = ({ atpList, identity }) => {
     setJamKe(entry.jamKe);
     setMapel(entry.mapel);
     setKelasFase(entry.kelasFase);
-    setMateriTp(entry.materiTp);
+    setMateriPokok(entry.materiPokok || entry.materiTp || "");
+    setTpText(entry.tpText || entry.materiTp || "");
     setPembukaan(entry.ringkasanKegiatan.pembukaan);
     setInti(entry.ringkasanKegiatan.inti);
     setPenutup(entry.ringkasanKegiatan.penutup);
-    setPresensi(entry.presensi);
     setRefleksi(entry.refleksiKejadianHarian);
   };
 
@@ -159,8 +161,9 @@ export const Step6Jurnal: React.FC<Step6Props> = ({ atpList, identity }) => {
 
   // Filtered List
   const filteredJurnal = jurnalList.filter((item) => {
+    const combinedText = `${item.materiPokok || ""} ${item.tpText || ""} ${item.materiTp || ""}`;
     const matchQuery =
-      item.materiTp.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      combinedText.toLowerCase().includes(searchQuery.toLowerCase()) ||
       item.mapel.toLowerCase().includes(searchQuery.toLowerCase()) ||
       item.refleksiKejadianHarian.toLowerCase().includes(searchQuery.toLowerCase());
 
@@ -281,29 +284,45 @@ export const Step6Jurnal: React.FC<Step6Props> = ({ atpList, identity }) => {
             </div>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-[11px] font-semibold text-slate-700">
-                Materi / Tujuan Pembelajaran (TP)
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                Materi Pokok / Sub-Bab
               </label>
-              <button
-                type="button"
-                onClick={handleAiAssist}
-                disabled={isGeneratingAi}
-                className="text-[11px] font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-500 hover:to-orange-500 px-2.5 py-1 rounded-lg flex items-center space-x-1 shadow-xs transition-all border border-amber-300"
-              >
-                {isGeneratingAi ? <RefreshCw className="w-3 h-3 animate-spin text-slate-900" /> : <Sparkles className="w-3 h-3 text-slate-900 fill-current" />}
-                <span>Asisten AI Jurnal (Auto-Fill Kegiatan)</span>
-              </button>
+              <input
+                type="text"
+                required
+                value={materiPokok}
+                onChange={(e) => setMateriPokok(e.target.value)}
+                placeholder="Contoh: Bagian-bagian Tubuh Tumbuhan & Fotosintesis"
+                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300"
+              />
             </div>
-            <input
-              type="text"
-              required
-              value={materiTp}
-              onChange={(e) => setMateriTp(e.target.value)}
-              placeholder="Contoh: [TP.1] Menganalisis bagian tubuh tumbuhan..."
-              className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300"
-            />
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700">
+                  Tujuan Pembelajaran (TP)
+                </label>
+                <button
+                  type="button"
+                  onClick={handleAiAssist}
+                  disabled={isGeneratingAi}
+                  className="text-[11px] font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-500 hover:to-orange-500 px-2.5 py-1 rounded-lg flex items-center space-x-1 shadow-xs transition-all border border-amber-300 cursor-pointer"
+                >
+                  {isGeneratingAi ? <RefreshCw className="w-3 h-3 animate-spin text-slate-900" /> : <Sparkles className="w-3 h-3 text-slate-900 fill-current" />}
+                  <span>Asisten AI Jurnal (Auto-Fill Kegiatan)</span>
+                </button>
+              </div>
+              <input
+                type="text"
+                required
+                value={tpText}
+                onChange={(e) => setTpText(e.target.value)}
+                placeholder="Contoh: [TP.1] Menganalisis fungsi organ daun dan fotosintesis..."
+                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300"
+              />
+            </div>
           </div>
 
           {/* Ringkasan Kegiatan */}
@@ -342,64 +361,18 @@ export const Step6Jurnal: React.FC<Step6Props> = ({ atpList, identity }) => {
             </div>
           </div>
 
-          {/* Presensi & Refleksi */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Presensi */}
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
-              <label className="block text-[11px] font-bold text-slate-700">Presensi Siswa</label>
-              <div className="grid grid-cols-4 gap-2">
-                <div>
-                  <label className="block text-[10px] font-semibold text-emerald-700">Hadir</label>
-                  <input
-                    type="number"
-                    value={presensi.hadir}
-                    onChange={(e) => setPresensi({ ...presensi, hadir: Number(e.target.value) })}
-                    className="w-full px-2 py-1 text-xs rounded border border-slate-300 bg-white text-center font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-blue-700">Sakit</label>
-                  <input
-                    type="number"
-                    value={presensi.sakit}
-                    onChange={(e) => setPresensi({ ...presensi, sakit: Number(e.target.value) })}
-                    className="w-full px-2 py-1 text-xs rounded border border-slate-300 bg-white text-center font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-amber-700">Izin</label>
-                  <input
-                    type="number"
-                    value={presensi.izin}
-                    onChange={(e) => setPresensi({ ...presensi, izin: Number(e.target.value) })}
-                    className="w-full px-2 py-1 text-xs rounded border border-slate-300 bg-white text-center font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-rose-700">Alpa</label>
-                  <input
-                    type="number"
-                    value={presensi.alpa}
-                    onChange={(e) => setPresensi({ ...presensi, alpa: Number(e.target.value) })}
-                    className="w-full px-2 py-1 text-xs rounded border border-slate-300 bg-white text-center font-bold"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Refleksi */}
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Catatan Refleksi Kejadian Harian
-              </label>
-              <textarea
-                rows={2}
-                value={refleksi}
-                onChange={(e) => setRefleksi(e.target.value)}
-                placeholder="Kejadian penting, respon siswa, tindak lanjut..."
-                className="w-full px-2.5 py-1.5 text-xs rounded border border-slate-300 bg-white"
-              />
-            </div>
+          {/* Refleksi Kejadian Harian */}
+          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              Catatan Refleksi Kejadian Harian
+            </label>
+            <textarea
+              rows={2}
+              value={refleksi}
+              onChange={(e) => setRefleksi(e.target.value)}
+              placeholder="Kejadian penting, respon siswa, tindak lanjut..."
+              className="w-full px-2.5 py-1.5 text-xs rounded border border-slate-300 bg-white"
+            />
           </div>
 
           <div className="flex items-center justify-end space-x-2 pt-2">
@@ -490,11 +463,11 @@ export const Step6Jurnal: React.FC<Step6Props> = ({ atpList, identity }) => {
                 <th className="border border-slate-900 p-2 text-center w-8">No</th>
                 <th className="border border-slate-900 p-2 text-center w-24">Tanggal / Jam</th>
                 <th className="border border-slate-900 p-2 text-left w-24">Mapel & Kelas</th>
-                <th className="border border-slate-900 p-2 text-left">Materi / TP</th>
+                <th className="border border-slate-900 p-2 text-left w-32">Materi Pokok</th>
+                <th className="border border-slate-900 p-2 text-left">Tujuan Pembelajaran (TP)</th>
                 <th className="border border-slate-900 p-2 text-left">Ringkasan Kegiatan (Awal - Inti - Penutup)</th>
-                <th className="border border-slate-900 p-2 text-center w-20">Presensi (H/S/I/A)</th>
                 <th className="border border-slate-900 p-2 text-left w-36">Refleksi Kejadian</th>
-                <th className="border border-slate-900 p-2 text-center w-12 no-print">Aksi</th>
+                <th className="border border-slate-900 p-2 text-center w-24">Paraf / Tanda Tangan</th>
               </tr>
             </thead>
             <tbody>
@@ -509,28 +482,34 @@ export const Step6Jurnal: React.FC<Step6Props> = ({ atpList, identity }) => {
                     <div>{item.mapel}</div>
                     <div className="text-[10px] font-normal text-slate-600">{item.kelasFase}</div>
                   </td>
-                  <td className="border border-slate-800 p-2 font-medium">{item.materiTp}</td>
+                  <td className="border border-slate-800 p-2 font-semibold text-slate-900">
+                    {item.materiPokok || item.materiTp || "Materi Pelajaran"}
+                  </td>
+                  <td className="border border-slate-800 p-2 font-medium">
+                    {item.tpText || item.materiTp || "Tujuan Pembelajaran"}
+                  </td>
                   <td className="border border-slate-800 p-2 leading-relaxed text-[11px]">
                     <div><strong>Awal:</strong> {item.ringkasanKegiatan.pembukaan}</div>
                     <div><strong>Inti:</strong> {item.ringkasanKegiatan.inti}</div>
                     <div><strong>Akhir:</strong> {item.ringkasanKegiatan.penutup}</div>
                   </td>
-                  <td className="border border-slate-800 p-2 text-center font-bold text-[11px]">
-                    {item.presensi.hadir}/{item.presensi.sakit}/{item.presensi.izin}/{item.presensi.alpa}
-                  </td>
                   <td className="border border-slate-800 p-2 italic text-[11px]">{item.refleksiKejadianHarian}</td>
-                  <td className="border border-slate-800 p-2 text-center no-print">
-                    <div className="flex items-center justify-center space-x-1">
+                  <td className="border border-slate-800 p-2 text-center align-middle">
+                    <div className="flex flex-col items-center justify-center py-1">
+                      <div className="w-14 h-7 border-b border-dashed border-slate-400 mb-0.5"></div>
+                      <span className="text-[9px] text-slate-500 font-medium">(Paraf Guru)</span>
+                    </div>
+                    <div className="no-print mt-1 pt-1 border-t border-slate-200 flex items-center justify-center space-x-1">
                       <button
                         onClick={() => handleStartEdit(item)}
-                        className="p-1 text-slate-500 hover:text-blue-600 rounded"
+                        className="p-1 text-slate-500 hover:text-blue-600 rounded cursor-pointer"
                         title="Edit"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => handleDeleteEntry(item.id)}
-                        className="p-1 text-slate-400 hover:text-red-600 rounded"
+                        className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
                         title="Hapus"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

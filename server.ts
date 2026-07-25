@@ -479,12 +479,17 @@ app.post("/api/generate-rpm", async (req, res) => {
     mapel,
     kelasFase,
     alokasiWaktu,
+    jumlahPertemuan,
     cpText,
     tpText,
     karakteristikMurid,
     karakteristikMateri,
     dimensiProfilSelected,
+    pendekatan,
+    metode,
   } = req.body;
+
+  const numMeetings = jumlahPertemuan || "2 Pertemuan";
 
   try {
     const prompt = `
@@ -495,10 +500,13 @@ IDENTITAS & CONTEXT:
 - Satuan Pendidikan: ${satuanPendidikan || "SD Negeri Pembina"}
 - Mata Pelajaran: ${mapel || "IPAS"}
 - Kelas / Fase: ${kelasFase || "Kelas 4 / Fase B"}
-- Alokasi Waktu: ${alokasiWaktu || "2 x 35 Menit"}
+- Alokasi Waktu Total: ${alokasiWaktu || "4 x 35 Menit"}
+- Target Skenario / Jumlah Pertemuan: "${numMeetings}"
 - Capaian Pembelajaran (CP): "${cpText}"
 - Tujuan Pembelajaran (TP): "${tpText}"
 - Dimensi Profil Lulusan dipilih: ${JSON.stringify(dimensiProfilSelected || [])}
+- Pendekatan Pembelajaran: ${JSON.stringify(pendekatan || [])}
+- Metode Pembelajaran: ${JSON.stringify(metode || [])}
 - Karakteristik Murid: "${karakteristikMurid || "Gaya belajar beragam (visual, kinestetik)"}"
 - Karakteristik Materi: "${karakteristikMateri || "Konseptual dan kontekstual"}"
 
@@ -509,10 +517,53 @@ Komponen RPM yang WAJIB ada di response JSON:
 4. pengalamanBelajarMendalam: { memahami, mengaplikasikan, merefleksikan }
 5. desainPembelajaran: { praktikPedagogis, kemitraanBelajar, lingkunganBelajar, pemanfaatanTeknologiDigital }
 6. tahapanPembelajaran:
-   - pembukaan: { langkah: [], labelPrinsipMendalam: "Pengondisian Berkesadaran & Motivasi" }
-   - inti: { langkah: [], labelPrinsipMendalam: "Konstruksi Pemahaman & Aplikasi Nyata" }
-   - penutup: { langkah: [], labelPrinsipMendalam: "Refleksi & Konsolidasi Makna" }
-7. asesmen: { diagnostik, formatif, sumatif }
+   - pembukaan: {
+       langkah: [3-4 aktivitas: Salam, doa berkesadaran, pengondisian fisik/mental, apersepsi interaktif kontekstual, dan penjelasan TP],
+       labelPrinsipMendalam: "Prinsip Pembelajaran Mendalam: Pengondisian Berkesadaran (Mindful Learning), Motivasi & Apersepsi Bermakna"
+     }
+   - inti: {
+        langkah: [ARRAY BERISI LANGKAH KEGIATAN PEMBELAJARAN LENGKAP & RUNTUT PER PERTEMUAN/SESI (${numMeetings}).
+          ATURAN KUNCI WAJIB:
+          - SETIAP PERTEMUAN (Pertemuan 1, Pertemuan 2, Pertemuan 3, dst) WAJIB MEMILIKI STRUKTUR LENGKAP DARI AWAL SAMPAI AKHIR:
+            1) KEGIATAN AWAL / PENDAHULUAN (Salam, doa berkesadaran, pengondisian, apersepsi interaktif & penyampaian tujuan sesi)
+            2) KEGIATAN INTI (Orientasi masalah, eksplorasi, diskusi kelompok berdiferensiasi, pengerjaan LPD, dan konstruksi karya/solusi)
+            3) KEGIATAN PENUTUP (Refleksi sesi, kesimpulan bersama, asesmen formatif/umpan balik singkat, doa & penutup sesi)
+
+          FORMAT HEADER & SUB-HEADER WAJIB PER SESI:
+          "=== PERTEMUAN 1 (Sesi 1 / Hari Ke-1) - Fokus: [Sub-Topik / Tahap Eksplorasi Konsep Awal] ===",
+          "🚀 [KEGIATAN AWAL / PENDAHULUAN SESI 1]",
+          "1. Salam, Doa & Pengondisian: Guru menyapa, memandu doa berkesadaran (Mindful Learning), dan mengecek kesiapan murid.",
+          "2. Apersepsi & Pertanyaan Pemantik: Guru menyajikan stimulasi nyata dan pertanyaan pemantik awal.",
+          "3. Penyampaian Tujuan Sesi 1: Guru menyampaikan target pembelajaran yang akan dicapai pada Sesi 1.",
+          "💡 [KEGIATAN INTI SESI 1]",
+          "4. Orientasi Masalah & Diskusi Kelompok: Guru memfasilitasi pembentukan kelompok berdiferensiasi dan membagikan LPD.",
+          "5. Eksplorasi Hands-On & Pengumpulan Data: Murid melakukan penyelidikan langsung dan mencatat hasil temuan pada LPD.",
+          "6. Analisis Kritis & Penarikan Kesimpulan Awal: Murid berdiskusi mengolah data hasil pengamatan.",
+          "🏁 [KEGIATAN PENUTUP SESI 1]",
+          "7. Refleksi & Kesimpulan Sesi 1: Guru dan murid menyimpulkan konsep utama Sesi 1.",
+          "8. Umpan Balik & Doa Penutup Sesi 1: Guru memberikan apresiasi, info singkat untuk Sesi 2, lalu berdoa dan salam.",
+
+          "=== PERTEMUAN 2 (Sesi 2 / Hari Ke-2) - Fokus: [Sub-Topik / Tahap Pendalaman, Karya & Presentasi] ===",
+          "🚀 [KEGIATAN AWAL / PENDAHULUAN SESI 2]",
+          "1. Salam, Doa & Pengondisian: Guru membuka Sesi 2 dengan ramah dan memimpin doa berkesadaran.",
+          "2. Review & Keterkaitan Sesi 1: Guru mereview singkat hasil Sesi 1 dan menghubungkan dengan tantangan Sesi 2.",
+          "💡 [KEGIATAN INTI SESI 2]",
+          "3. Pendalaman & Konstruksi Hasil Karya: Murid berdiskusi menyusun produk karya (poster/infografis/laporan).",
+          "4. Gallery Walk & Presentasi Kelompok: Tiap kelompok mempresentasikan karya dan menerima masukan sejawat.",
+          "5. Penguatan Konsep oleh Guru: Guru meluruskan miskonsepsi dan memberikan penguatan konsep mendasar.",
+          "🏁 [KEGIATAN PENUTUP SESI 2]",
+          "6. Refleksi & Evaluasi Sesi 2: Murid melakukan refleksi diri/kelompok dan mengerjakan kuis formatif singkat.",
+          "7. Apresiasi & Doa Penutup Sesi 2: Guru memberikan apresiasi atas kerja sama murid dan memandu doa penutup.",
+
+          (Lakukan pola lengkap Awal -> Inti -> Penutup yang sama untuk Pertemuan 3 dan Pertemuan 4 jika jumlah pertemuan 3 atau 4!)
+        ],
+        labelPrinsipMendalam: "Prinsip Pembelajaran Mendalam: Konstruksi Pemahaman, Eksplorasi Kolaboratif, Penalaran Kritis & Aplikasi Nyata"
+      }
+   - penutup: {
+       langkah: [3-4 aktivitas: Penyimpulan bersama, refleksi mendalam siswa & guru, umpan balik konstruktif, serta doa & apresiasi],
+       labelPrinsipMendalam: "Prinsip Pembelajaran Mendalam: Refleksi Mendalam, Evaluasi Diri & Konsolidasi Makna"
+     }
+7. asesmen: { diagnostik, formatif, sumatif } (Catatan: diagnostik, formatif, sumatif WAJIB berupa teks/string deskriptif sederhana, BUKAN object)
 8. refleksiGuruDanMurid: { refleksiGuru, refleksiMurid }
 
 Hasilkan JSON lengkap.
@@ -521,6 +572,36 @@ Hasilkan JSON lengkap.
     const rawText = await callGemini(prompt);
     if (rawText) {
       const data = JSON.parse(rawText);
+
+      // Helper to convert objects to readable string
+      const stringifyField = (val: any) => {
+        if (!val) return "";
+        if (typeof val === "string") return val;
+        if (typeof val === "object") {
+          if (val.teknik || val.instrumen) {
+            const parts = [];
+            if (val.teknik) parts.push(`Teknik: ${val.teknik}`);
+            if (val.instrumen) parts.push(`Instrumen: ${val.instrumen}`);
+            return parts.join(" | ");
+          }
+          return Object.entries(val)
+            .map(([k, v]) => `${k}: ${v}`)
+            .join(", ");
+        }
+        return String(val);
+      };
+
+      if (data.asesmen) {
+        data.asesmen.diagnostik = stringifyField(data.asesmen.diagnostik);
+        data.asesmen.formatif = stringifyField(data.asesmen.formatif);
+        data.asesmen.sumatif = stringifyField(data.asesmen.sumatif);
+      }
+      if (data.pengalamanBelajarMendalam) {
+        data.pengalamanBelajarMendalam.memahami = stringifyField(data.pengalamanBelajarMendalam.memahami);
+        data.pengalamanBelajarMendalam.mengaplikasikan = stringifyField(data.pengalamanBelajarMendalam.mengaplikasikan);
+        data.pengalamanBelajarMendalam.merefleksikan = stringifyField(data.pengalamanBelajarMendalam.merefleksikan);
+      }
+
       return res.json({ success: true, data });
     }
   } catch (err) {
@@ -573,27 +654,33 @@ Hasilkan JSON lengkap.
       tahapanPembelajaran: {
         pembukaan: {
           langkah: [
-            "Guru membuka pelajaran dengan salam, doa khidmat, dan mengecek kesiapan belajar.",
-            "Apersepsi dan mengajukan pertanyaan pemantik kontekstual.",
-            "Menjelaskan tujuan pembelajaran dan dimensi karakter yang dikembangkan.",
+            "Guru membuka pelajaran dengan salam hangat, berdoa bersama secara khidmat, dan mengecek kesiapan fisik serta mental peserta didik (Mindful Learning).",
+            "Guru menyajikan tayangan/benda konkret sederhana sebagai apersepsi dan mengajukan pertanyaan pemantik kontekstual.",
+            "Guru menyampaikan Tujuan Pembelajaran (TP) serta pentingnya mengembangkan Dimensi Profil Lulusan.",
           ],
-          labelPrinsipMendalam: "Pengondisian Berkesadaran (Mindful Learning) & Motivasi",
+          labelPrinsipMendalam: "Prinsip Pembelajaran Mendalam: Pengondisian Berkesadaran (Mindful Learning), Motivasi & Apersepsi Bermakna",
         },
         inti: {
           langkah: [
-            "Eksplorasi Konsep (Memahami): Mengamati materi visual dan merumuskan hipotesis awal.",
-            "Aplikasi Kolaboratif (Mengaplikasikan): Diskusi kelompok memecahkan masalah kontekstual.",
-            "Komunikasi Karya: Mempresentasikan hasil kerja kelompok dan mendengarkan masukan.",
+            "--- PERTEMUAN 1 ---",
+            "1. Orientasi Masalah (Memahami): Guru menyajikan situasi masalah/fenomena nyata. Murid mengamati secara cermat dan merumuskan pertanyaan awal.",
+            "2. Pengorganisasian Kelompok Berdiferensiasi: Murid dibagi menjadi kelompok heterogen (4-5 siswa) berdasarkan kesiapan belajar dan gaya belajar.",
+            "3. Penyelidikan & Eksplorasi Hands-On: Murid secara aktif melakukan eksperimen/pengamatan media konkret dan mengumpulkan data awal pada Lembar Kerja (LPD).",
+            "--- PERTEMUAN 2 ---",
+            "4. Diskusi & Analisis Kritis (Mengaplikasikan): Murid berdiskusi mengolah hasil pengamatan, mengaitkannya dengan teori, dan merumuskan solusi kelompok.",
+            "5. Konstruksi Hasil Karya: Setiap kelompok menyusun hasil diskusi dalam bentuk produk visual/skema/bagan atau laporan ringkas.",
+            "6. Unjuk Kerja & Peer Review (Komunikasi): Murid mempresentasikan hasil karya kelompok di depan kelas dan mendengarkan umpan balik dari kelompok lain.",
+            "7. Penguatan Konsep oleh Guru: Guru memberikan konfirmasi, meluruskan miskonsepsi, dan memberikan penguatan atas temuan murid.",
           ],
-          labelPrinsipMendalam: "Konstruksi Pemahaman & Aplikasi Nyata (Deep Learning)",
+          labelPrinsipMendalam: "Prinsip Pembelajaran Mendalam: Konstruksi Pemahaman, Eksplorasi Kolaboratif, Penalaran Kritis & Aplikasi Nyata",
         },
         penutup: {
           langkah: [
-            "Guru dan siswa merangkum poin penting pembelajaran hari ini.",
-            "Melakukan refleksi diri tentang perasaan dan pemahaman baru yang didapat.",
-            "Memberikan apresiasi, umpan balik positif, doa penutup, dan salam.",
+            "Guru bersama murid menyimpulkan konsep utama yang telah dipelajari hari ini.",
+            "Murid melakukan refleksi diri (Merefleksikan): mengungkapkan hal paling berkesan, tantangan yang dihadapi, dan ide perbaikan.",
+            "Guru memberikan umpan balik apresiatif, informasi rencana pertemuan berikutnya, serta menutup dengan doa dan salam.",
           ],
-          labelPrinsipMendalam: "Refleksi & Konsolidasi Makna Berkelanjutan",
+          labelPrinsipMendalam: "Prinsip Pembelajaran Mendalam: Refleksi Mendalam, Evaluasi Diri & Konsolidasi Makna",
         },
       },
       asesmen: {
